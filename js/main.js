@@ -416,10 +416,42 @@ btnReset.addEventListener('click', () => {
   drawScore();
 });
 
+/* ========== Výška pohledu ve VR ==========
+ * Ve VR určuje výšku očí skutečná poloha brýlí. Když je scéna „moc
+ * nízko“ (pohled moc vysoko), posuneme celý #rig dolů. Výchozí posun
+ * jde přepsat v URL (?vyska=-0.5) a tlačítky u tabule; pamatuje se.
+ */
+const rig = document.querySelector('#rig');
+const VIEW_KEY = 'vrViewOffset';
+const VIEW_DEFAULT = -0.4;   // m – o kolik níž oproti skutečné výšce brýlí
+const VIEW_STEP = 0.1;
+
+const urlOffset = parseFloat(new URLSearchParams(location.search).get('vyska'));
+const storedOffset = parseFloat(localStorage.getItem(VIEW_KEY));
+let viewOffset = !isNaN(urlOffset) ? urlOffset : !isNaN(storedOffset) ? storedOffset : VIEW_DEFAULT;
+
+function applyViewOffset(inVR = scene.is('vr-mode')) {
+  rig.object3D.position.y = inVR ? viewOffset : 0;
+}
+
+function changeViewOffset(delta) {
+  viewOffset = Math.round(Math.min(0.5, Math.max(-1.2, viewOffset + delta)) * 100) / 100;
+  localStorage.setItem(VIEW_KEY, viewOffset);
+  applyViewOffset();
+  sounds.click();
+}
+
+const btnViewDown = document.querySelector('#btn-view-down');
+const btnViewUp = document.querySelector('#btn-view-up');
+makeHoverable(btnViewDown, '#475569');
+makeHoverable(btnViewUp, '#475569');
+btnViewDown.addEventListener('click', () => changeViewOffset(-VIEW_STEP));
+btnViewUp.addEventListener('click', () => changeViewOffset(VIEW_STEP));
+
 /* ========== 2D nápověda – ve VR ji schováme ========== */
 const help = document.querySelector('#help-overlay');
-scene.addEventListener('enter-vr', () => help.classList.add('hidden'));
-scene.addEventListener('exit-vr', () => help.classList.remove('hidden'));
+scene.addEventListener('enter-vr', () => { help.classList.add('hidden'); applyViewOffset(true); });
+scene.addEventListener('exit-vr', () => { help.classList.remove('hidden'); applyViewOffset(false); });
 
 /* ========== Start ========== */
 function start() {

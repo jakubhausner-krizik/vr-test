@@ -27,7 +27,12 @@ Pak klikni na tlačítko **VR** vpravo dole.
 | PC | táhnutí myší, WASD | levé tlačítko myši |
 | Mobil | otáčení telefonem / tažení | dotyk |
 | VR ovladače | pohyb hlavou | paprsek + spoušť (trigger) |
-| VR ruce | pohyb hlavou | paprsek z ruky + štípnutí prsty (pinch) |
+| VR ruce (Quest bez ovladačů) | pohyb hlavou | paprsek z ruky + štípnutí palce a ukazováčku, **nebo** tlačítko přímo zmáčknout špičkou ukazováčku |
+
+### Výška pohledu ve VR
+Ve VR je celý pohled posunutý o **40 cm níž** než skutečná výška brýlí. Upravit jde:
+- tlačítky **▼ Níž / ▲ Výš** pod tabulí se skóre (po 10 cm, hodnota se pamatuje v prohlížeči),
+- parametrem v URL, např. `?vyska=-0.6` (záporné = níž, `0` = skutečná výška).
 
 ## Struktura
 

@@ -49,9 +49,12 @@
               laser-controls="hand: right"
               raycaster="objects: .clickable; far: 8; lineColor: #38bdf8; lineOpacity: 0.8"></a-entity>
 
-    <!-- Sledování rukou (Meta Quest bez ovladačů) -->
-    <a-entity hand-tracking-controls="hand: left; modelColor: #fcd34d"></a-entity>
-    <a-entity hand-tracking-controls="hand: right; modelColor: #fcd34d"></a-entity>
+    <!-- Sledování rukou (Meta Quest bez ovladačů) – model ruky -->
+    <a-entity hand-tracking-controls="hand: left; modelColor: #fcd34d; modelOpacity: 0.8"></a-entity>
+    <a-entity hand-tracking-controls="hand: right; modelColor: #fcd34d; modelOpacity: 0.8"></a-entity>
+    <!-- …a ovládání rukou: paprsek + štípnutí, nebo přímý dotek prstem (js/components.js) -->
+    <a-entity id="left-hand-pointer" hand-pointer="hand: left"></a-entity>
+    <a-entity id="right-hand-pointer" hand-pointer="hand: right"></a-entity>
   </a-entity>
 
   <!-- ===================== SVĚTLA ===================== -->
@@ -168,6 +171,17 @@
            position="0 1.0 0.01" material="color: #475569">
       <a-plane width="0.32" height="0.07" position="0 0 0.017" material="shader: flat"
                canvas-label="text: Vynulovat skóre; width: 512; height: 112; fontSize: 48; bg: none"></a-plane>
+    </a-box>
+    <!-- výška pohledu ve VR (main.js) -->
+    <a-box id="btn-view-down" class="clickable" width="0.2" height="0.08" depth="0.03"
+           position="-0.12 0.88 0.01" material="color: #475569">
+      <a-plane width="0.18" height="0.07" position="0 0 0.017" material="shader: flat"
+               canvas-label="text: ▼ Níž; width: 288; height: 112; fontSize: 48; bg: none"></a-plane>
+    </a-box>
+    <a-box id="btn-view-up" class="clickable" width="0.2" height="0.08" depth="0.03"
+           position="0.12 0.88 0.01" material="color: #475569">
+      <a-plane width="0.18" height="0.07" position="0 0 0.017" material="shader: flat"
+               canvas-label="text: ▲ Výš; width: 288; height: 112; fontSize: 48; bg: none"></a-plane>
     </a-box>
   </a-entity>
 

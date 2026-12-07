@@ -280,3 +280,125 @@ AFRAME.registerComponent('bookshelf', {
     }
   }
 });
+
+/* ============================================================
+ * hand-pointer – ovládání holýma rukama (Meta Quest bez ovladačů)
+ * ------------------------------------------------------------
+ * Výchozí laser-controls v A-Frame umí jen ovladače a
+ * hand-tracking-controls jen vykreslí model ruky. Tahle komponenta
+ * doplní dvě věci:
+ *   1) PAPRSEK z ruky (systémový „targetRaySpace“, stejný jako
+ *      v menu Questu) + štípnutí palce a ukazováčku = kliknutí,
+ *   2) PŘÍMÝ DOTEK – stačí tlačítko „zmáčknout“ špičkou ukazováčku.
+ * Entita musí být uvnitř #rig (souřadnice póz jsou vůči němu).
+ * ============================================================ */
+AFRAME.registerComponent('hand-pointer', {
+  schema: {
+    hand: { default: 'right', oneOf: ['left', 'right'] },
+    objects: { default: '.clickable' },
+    far: { default: 8 },
+    color: { type: 'color', default: '#fcd34d' },
+    pokeRadius: { default: 0.012 },   // tolerance kolem tlačítka (m)
+    pokeCooldown: { default: 500 }    // ms mezi dvěma doteky
+  },
+
+  init() {
+    const el = this.el;
+    this.active = false;
+    this.pokeEl = null;
+    this.lastPoke = 0;
+    this.tip = new THREE.Vector3();
+    this.box = new THREE.Box3();
+
+    el.setAttribute('raycaster', {
+      objects: this.data.objects, far: this.data.far, enabled: false,
+      showLine: false, lineColor: this.data.color, lineOpacity: 0.9
+    });
+    el.setAttribute('cursor', { downEvents: ['handpinchdown'], upEvents: ['handpinchup'], fuse: false });
+
+    this.onSelectStart = (e) => this.onSelect(e, 'handpinchdown');
+    this.onSelectEnd = (e) => this.onSelect(e, 'handpinchup');
+    this.onEnterVR = () => {
+      const session = el.sceneEl.xrSession;
+      if (!session) return;
+      session.addEventListener('selectstart', this.onSelectStart);
+      session.addEventListener('selectend', this.onSelectEnd);
+    };
+    this.onExitVR = () => this.setActive(false);
+    el.sceneEl.addEventListener('enter-vr', this.onEnterVR);
+    el.sceneEl.addEventListener('exit-vr', this.onExitVR);
+  },
+
+  remove() {
+    this.el.sceneEl.removeEventListener('enter-vr', this.onEnterVR);
+    this.el.sceneEl.removeEventListener('exit-vr', this.onExitVR);
+  },
+
+  /** Štípnutí = WebXR událost select (Quest ji u rukou posílá sám). */
+  onSelect(e, eventName) {
+    const src = e.inputSource;
+    if (!src || !src.hand || src.handedness !== this.data.hand) return;
+    this.el.emit(eventName);
+  },
+
+  setActive(active) {
+    if (active === this.active) return;
+    this.active = active;
+    this.el.setAttribute('raycaster', { enabled: active, showLine: active });
+    if (!active) this.setPokeEl(null);
+  },
+
+  findHandSource(session) {
+    for (const src of session.inputSources) {
+      if (src.hand && src.handedness === this.data.hand) return src;
+    }
+    return null;
+  },
+
+  tick(time) {
+    const scene = this.el.sceneEl;
+    const session = scene.xrSession;
+    const frame = scene.frame;
+    const refSpace = scene.renderer.xr.getReferenceSpace();
+    const src = session && frame && refSpace ? this.findHandSource(session) : null;
+    const rayPose = src && frame.getPose(src.targetRaySpace, refSpace);
+    if (!rayPose) { this.setActive(false); return; }
+    this.setActive(true);
+
+    // 1) paprsek – pozice a natočení entity podle systémového paprsku ruky
+    const { position: p, orientation: q } = rayPose.transform;
+    this.el.object3D.position.set(p.x, p.y, p.z);
+    this.el.object3D.quaternion.set(q.x, q.y, q.z, q.w);
+
+    // 2) dotek prstem
+    const tipPose = frame.getJointPose(src.hand.get('index-finger-tip'), refSpace);
+    if (!tipPose) { this.setPokeEl(null); return; }
+    const t = tipPose.transform.position;
+    this.tip.set(t.x, t.y, t.z);
+    this.el.object3D.parent.localToWorld(this.tip);   // z prostoru #rig do světa
+
+    let hit = null;
+    for (const target of scene.querySelectorAll(this.data.objects)) {
+      if (!target.object3D.visible) continue;
+      this.box.setFromObject(target.object3D).expandByScalar(this.data.pokeRadius);
+      if (this.box.containsPoint(this.tip)) { hit = target; break; }
+    }
+
+    // Klik jen při vstupu „z volného prostoru“ – když se pod prstem objeví
+    // nové tlačítko (např. po odkrytí odpovědi), nespustí se samo.
+    if (hit && !this.pokeEl && time - this.lastPoke > this.data.pokeCooldown) {
+      this.lastPoke = time;
+      this.setPokeEl(hit);
+      hit.emit('click', { cursorEl: this.el, poke: true });
+      return;
+    }
+    this.setPokeEl(hit);
+  },
+
+  setPokeEl(target) {
+    if (target === this.pokeEl) return;
+    if (this.pokeEl) this.pokeEl.emit('mouseleave');
+    this.pokeEl = target;
+    if (target) target.emit('mouseenter');
+  }
+});
