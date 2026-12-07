@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JavaScript kvíz ve VR</title>
+  <meta name="description" content="Ukázka WebXR aplikace v A-Frame – kvíz z JavaScriptu ve virtuální realitě.">
+
+  <!-- A-Frame: celá VR knihovna v jednom <script>. Žádný build, žádné npm. -->
+  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+
+  <!-- Naše skripty: data s otázkami a vlastní komponenty -->
+  <script src="js/questions.js"></script>
+  <script src="js/components.js"></script>
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- 2D nápověda (zobrazí se jen mimo VR) -->
+<div id="help-overlay">
+  <strong>JavaScript kvíz ve VR</strong>
+  <span>🖱️ Klikni na tlačítko na stole · táhni myší = rozhlížení · WASD = chůze</span>
+  <span>🥽 S brýlemi klikni na <b>VR</b> vpravo dole</span>
+</div>
+
+<!--
+  <a-scene> = celý 3D svět. Každý tag uvnitř je "entita".
+  cursor + raycaster na scéně: umožní klikat myší / prstem i mimo VR.
+  Klikat jde jen na entity s třídou .clickable
+-->
+<a-scene
+  renderer="antialias: true; colorManagement: true; foveationLevel: 1"
+  webxr="optionalFeatures: local-floor, hand-tracking"
+  cursor="rayOrigin: mouse"
+  raycaster="objects: .clickable; far: 20"
+  background="color: #0f172a">
+
+  <!-- ===================== HRÁČ ===================== -->
+  <a-entity id="rig" position="0 0 0">
+    <!-- Kamera = oči uživatele (ve VR ji řídí poloha brýlí) -->
+    <a-entity id="camera" camera position="0 1.6 0" look-controls wasd-controls="acceleration: 25"></a-entity>
+
+    <!-- Ovladače: laserový paprsek + spoušť = kliknutí -->
+    <a-entity id="left-hand"
+              laser-controls="hand: left"
+              raycaster="objects: .clickable; far: 8; lineColor: #38bdf8; lineOpacity: 0.8"></a-entity>
+    <a-entity id="right-hand"
+              laser-controls="hand: right"
+              raycaster="objects: .clickable; far: 8; lineColor: #38bdf8; lineOpacity: 0.8"></a-entity>
+
+    <!-- Sledování rukou (Meta Quest bez ovladačů) -->
+    <a-entity hand-tracking-controls="hand: left; modelColor: #fcd34d"></a-entity>
+    <a-entity hand-tracking-controls="hand: right; modelColor: #fcd34d"></a-entity>
+  </a-entity>
+
+  <!-- ===================== SVĚTLA ===================== -->
+  <a-entity light="type: ambient; color: #ffffff; intensity: 0.9"></a-entity>
+  <a-entity light="type: hemisphere; color: #e0f2fe; groundColor: #475569; intensity: 0.8"></a-entity>
+  <a-entity light="type: directional; color: #fff7ed; intensity: 1.4" position="-2 4 2"></a-entity>
+  <a-entity light="type: point; color: #ffffff; intensity: 6; distance: 6" position="0 3 -1"></a-entity>
+
+  <!-- ===================== MÍSTNOST (8 × 8 m) ===================== -->
+  <a-plane id="floor" width="8" height="8" rotation="-90 0 0"
+           material="roughness: 0.9" tile-floor="repeat: 8"></a-plane>
+  <a-plane width="8" height="3.5" position="0 1.75 -4"   material="color: #e2e8f0; roughness: 1"></a-plane>
+  <a-plane width="8" height="3.5" position="0 1.75 4"    rotation="0 180 0" material="color: #e2e8f0; roughness: 1"></a-plane>
+  <a-plane width="8" height="3.5" position="-4 1.75 0"   rotation="0 90 0"  material="color: #dbeafe; roughness: 1"></a-plane>
+  <a-plane width="8" height="3.5" position="4 1.75 0"    rotation="0 -90 0" material="color: #dbeafe; roughness: 1"></a-plane>
+  <a-plane width="8" height="8"   position="0 3.5 0"     rotation="90 0 0"  material="color: #f8fafc; roughness: 1"></a-plane>
+
+  <!-- Soklové lišty -->
+  <a-box width="8" height="0.1" depth="0.03" position="0 0.05 -3.98" color="#475569"></a-box>
+  <a-box width="8" height="0.1" depth="0.03" position="-3.98 0.05 0" rotation="0 90 0" color="#475569"></a-box>
+  <a-box width="8" height="0.1" depth="0.03" position="3.98 0.05 0" rotation="0 90 0" color="#475569"></a-box>
+
+  <!-- Stropní svítidla -->
+  <a-box width="1.2" height="0.04" depth="0.4" position="-1.5 3.48 -1" material="color: #ffffff; emissive: #ffffff; emissiveIntensity: 1"></a-box>
+  <a-box width="1.2" height="0.04" depth="0.4" position="1.5 3.48 -1"  material="color: #ffffff; emissive: #ffffff; emissiveIntensity: 1"></a-box>
+  <a-box width="1.2" height="0.04" depth="0.4" position="-1.5 3.48 2"  material="color: #ffffff; emissive: #ffffff; emissiveIntensity: 1"></a-box>
+  <a-box width="1.2" height="0.04" depth="0.4" position="1.5 3.48 2"   material="color: #ffffff; emissive: #ffffff; emissiveIntensity: 1"></a-box>
+
+  <!-- Okna s výhledem (vygenerovaná v canvasu) -->
+  <a-plane width="2" height="1.5" position="-3.98 1.8 -1" rotation="0 90 0" material="shader: flat" sky-window></a-plane>
+  <a-plane width="2" height="1.5" position="-3.98 1.8 2"  rotation="0 90 0" material="shader: flat" sky-window></a-plane>
+
+  <!-- Knihovny s náhodně vygenerovanými knihami -->
+  <a-entity bookshelf="width: 1.6; shelves: 4" position="-2.4 0 -3.8"></a-entity>
+  <a-entity bookshelf="width: 1.6; shelves: 4" position="2.4 0 -3.8"></a-entity>
+
+  <!-- Květiny v rozích -->
+  <a-entity position="-3.5 0 -3.5">
+    <a-cylinder radius="0.2" height="0.4" position="0 0.2 0" color="#b45309"></a-cylinder>
+    <a-sphere radius="0.32" position="0 0.7 0" color="#16a34a"></a-sphere>
+    <a-sphere radius="0.22" position="0.15 0.95 0.05" color="#22c55e"></a-sphere>
+  </a-entity>
+  <a-entity position="3.5 0 -3.5">
+    <a-cylinder radius="0.2" height="0.4" position="0 0.2 0" color="#b45309"></a-cylinder>
+    <a-cone radius-bottom="0.3" radius-top="0" height="1.2" position="0 1 0" color="#15803d"></a-cone>
+  </a-entity>
+
+  <!-- ===================== STŮL ===================== -->
+  <a-entity id="desk" position="0 0 -0.9">
+    <!-- deska -->
+    <a-box width="1.6" height="0.05" depth="0.8" position="0 0.825 0" material="color: #92633f; roughness: 0.6"></a-box>
+    <!-- nohy -->
+    <a-box width="0.05" height="0.8" depth="0.05" position="-0.74 0.4 -0.34" color="#334155"></a-box>
+    <a-box width="0.05" height="0.8" depth="0.05" position="0.74 0.4 -0.34"  color="#334155"></a-box>
+    <a-box width="0.05" height="0.8" depth="0.05" position="-0.74 0.4 0.34"  color="#334155"></a-box>
+    <a-box width="0.05" height="0.8" depth="0.05" position="0.74 0.4 0.34"   color="#334155"></a-box>
+    <!-- čelní panel stolu s nápisem -->
+    <a-box width="1.5" height="0.18" depth="0.02" position="0 0.71 0.37" color="#1e293b"></a-box>
+    <a-plane width="1.2" height="0.12" position="0 0.71 0.382" material="shader: flat"
+             canvas-label="text: Vyber si téma z JavaScriptu; width: 1024; height: 102; fontSize: 56; bg: none; color: #e2e8f0"></a-plane>
+
+    <!-- Sem main.js vygeneruje tlačítka podle QUIZ_TOPICS (výška = horní plocha stolu) -->
+    <a-entity id="desk-buttons" position="0 0.85 0"></a-entity>
+  </a-entity>
+
+  <!-- ===================== OKNO S OTÁZKOU ===================== -->
+  <!-- Na začátku je skryté (visible=false, scale≈0). Otevírá/zavírá se animací. -->
+  <a-entity id="quiz-panel" position="0 1.62 -1.75" scale="0.01 0.01 0.01" visible="false"
+            animation__open="property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 350; easing: easeOutBack; startEvents: panel-open"
+            animation__close="property: scale; to: 0.01 0.01 0.01; dur: 220; easing: easeInQuad; startEvents: panel-close">
+
+    <!-- Plocha, do které kreslíme otázku (canvas 1280×800 px = 1.6×1 m) -->
+    <a-plane id="panel-bg" width="1.6" height="1" material="shader: flat; side: double"
+             canvas-surface="width: 1280; height: 800"></a-plane>
+
+    <!-- Zavírací tlačítko -->
+    <a-box id="btn-close" class="panel-btn" width="0.12" height="0.12" depth="0.03"
+           position="0.68 0.4 0.02" material="color: #dc2626">
+      <a-plane width="0.1" height="0.1" position="0 0 0.017" material="shader: flat"
+               canvas-label="text: ✕; width: 128; height: 128; fontSize: 84; bg: none"></a-plane>
+    </a-box>
+
+    <!-- Ukázat odpověď -->
+    <a-box id="btn-reveal" class="panel-btn" width="0.6" height="0.12" depth="0.03"
+           position="0 -0.39 0.02" material="color: #2563eb">
+      <a-plane width="0.58" height="0.1" position="0 0 0.017" material="shader: flat"
+               canvas-label="text: Ukázat odpověď; width: 640; height: 110; fontSize: 56; bg: none"></a-plane>
+    </a-box>
+
+    <!-- Sebehodnocení – zobrazí se až po odkrytí odpovědi -->
+    <a-box id="btn-known" class="panel-btn" width="0.5" height="0.12" depth="0.03"
+           position="-0.3 -0.39 0.02" material="color: #059669">
+      <a-plane width="0.48" height="0.1" position="0 0 0.017" material="shader: flat"
+               canvas-label="text: ✓ Věděl/a jsem; width: 540; height: 112; fontSize: 54; bg: none"></a-plane>
+    </a-box>
+    <a-box id="btn-unknown" class="panel-btn" width="0.5" height="0.12" depth="0.03"
+           position="0.3 -0.39 0.02" material="color: #b91c1c">
+      <a-plane width="0.48" height="0.1" position="0 0 0.017" material="shader: flat"
+               canvas-label="text: ✗ Nevěděl/a jsem; width: 540; height: 112; fontSize: 54; bg: none"></a-plane>
+    </a-box>
+  </a-entity>
+
+  <!-- ===================== TABULE SE SKÓRE ===================== -->
+  <a-entity id="score-stand" position="1.45 0 -1.25" rotation="0 -40 0">
+    <!-- stojan -->
+    <a-cylinder radius="0.025" height="1.1" position="0 0.55 0" color="#334155"></a-cylinder>
+    <a-cylinder radius="0.22" height="0.03" position="0 0.015 0" color="#334155"></a-cylinder>
+    <a-box width="1.06" height="0.68" depth="0.03" position="0 1.4 -0.02" color="#334155"></a-box>
+    <!-- samotná tabule (canvas 1024×640 px) -->
+    <a-plane id="score-board" width="1" height="0.625" position="0 1.4 0" material="shader: flat"
+             canvas-surface="width: 1024; height: 640"></a-plane>
+    <!-- vynulování skóre -->
+    <a-box id="btn-reset" class="clickable" width="0.34" height="0.08" depth="0.03"
+           position="0 1.0 0.01" material="color: #475569">
+      <a-plane width="0.32" height="0.07" position="0 0 0.017" material="shader: flat"
+               canvas-label="text: Vynulovat skóre; width: 512; height: 112; fontSize: 48; bg: none"></a-plane>
+    </a-box>
+  </a-entity>
+
+</a-scene>
+
+<!-- Logika aplikace – až po načtení scény -->
+<script src="js/main.js"></script>
+</body>
+</html>
